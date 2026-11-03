@@ -1,10 +1,24 @@
-const fs = require('fs');
+const fs = require('node:fs');
 const ejs = require('ejs');
 const SendGridAdapter = require('../adapters/send-grid');
 
 class App {
   constructor () {
-    this.config = require('../config/config');
+    this.config = {
+      'title': process.env.TITLE || 'Node Secret Santa',
+      'admin-password': process.env.ADMIN_PASSWORD || '',
+      'deadline': process.env.DEADLINE || '',
+      'spend-limit': process.env.SPEND_LIMIT || '',
+      'email-server': {
+        'type': process.env.EMAIL_TYPE || 'sendgrid',
+        'from-address': process.env.EMAIL_FROM_ADDRESS || '',
+        'options': {
+          'api-key': process.env.SENDGRID_API_KEY || ''
+        }
+      },
+      'cookie-secret': process.env.COOKIE_SECRET || '',
+      'session-secret': process.env.SESSION_SECRET || ''
+    };
     this.storageLocation = __dirname + '/../../data/storage.json';
     this.listLocation = __dirname + '/../../data/list.json';
   }
@@ -14,7 +28,7 @@ class App {
   }
 
   getStorage () {
-    let db = fs.readFileSync(this.storageLocation);
+    const db = fs.readFileSync(this.storageLocation);
     return JSON.parse(db.toString());
   }
 
@@ -49,7 +63,7 @@ class App {
     const list = [];
 
     for (let i = 0; i < subscribers.length; i++) {
-      let subscriber = subscribers[i];
+      const subscriber = subscribers[i];
       let recipient;
 
       if (i === subscribers.length - 1) {
@@ -77,10 +91,10 @@ class App {
     const messages = [];
 
     for (let i = 0; i < emailList.length; i++) {
-      let senderEmail = emailList[i].person;
-      let recipientEmail = emailList[i].recipient;
-      let sender = this.getItemByEmail(subscribers, senderEmail);
-      let recipient = this.getItemByEmail(subscribers, recipientEmail);
+      const senderEmail = emailList[i].person;
+      const recipientEmail = emailList[i].recipient;
+      const sender = this.getItemByEmail(subscribers, senderEmail);
+      const recipient = this.getItemByEmail(subscribers, recipientEmail);
 
       if (recipient) {
         messages.push({

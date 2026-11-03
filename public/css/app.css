@@ -1,0 +1,161 @@
+:root {
+  --primary-colour: #0db138;
+  --accent-colour: #a70007;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  background: #F4FFF7;
+  color: #000;
+  font-family: 'Quicksand', Helvetica, Arial, sans-serif;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1.5;
+}
+
+article {
+  margin: 0 auto;
+}
+
+@media (min-width: 769px) {
+  article.signup-form {
+    display: flex;
+    align-items: center;
+  }
+
+  article.signup-form header {
+    flex: 1 1 40%;
+  }
+
+  article.signup-form section {
+    flex: 1 1 60%;
+    max-width: 500px;
+    margin-right: 20px;
+  }
+}
+
+.logo {
+  padding: 20px;
+  text-align: center;
+}
+
+.logo img {
+  max-width: 100%;
+}
+
+h2 {
+  margin: 0;
+  padding: 5px 0;
+  text-align: center;
+  font-size: 1.6em;
+  background: var(--primary-colour);
+  color: #fff;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  padding: 20px;
+  background: #f0f0f0;
+}
+
+form label {
+  flex: 1 1 100%;
+}
+
+form input[type=text],
+form input[type=email] {
+  flex: 1 1 100%;
+  margin: 0 0 24px;
+  padding: 5px 10px;
+  border-width: 0 0 2px 0;
+  border-bottom: 2px #333 solid;
+  font-size: 1.2em;
+  background: none;
+}
+
+form input[type=text]:focus,
+form input[type=email]:focus {
+  border-color: var(--accent-colour);
+}
+
+form .button {
+  flex-basis: 50%;
+  margin: auto;
+  padding: 5px 0;
+  border: 0;
+  font-family: 'Quicksand', Helvetica, Arial, sans-serif;
+  font-size: 1.5em;
+  background: var(--primary-colour);
+  color: #fff;
+}
+
+form .button:hover {
+  background: var(--accent-colour);
+}
+
+@media (min-width: 411px) {
+  form label {
+    flex-basis: 20%;
+  }
+
+  form input[type=text],
+  form input[type=email] {
+    flex-basis: 78%;
+  }
+}
+
+.notes {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.github-corner :hover .octo-arm {
+  animation: octocat-wave 560ms ease-in-out;
+}
+
+.github-corner svg {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  .github-corner svg {
+    display: block;
+  }
+}
+
+@keyframes octocat-wave {
+  0%, 100% {
+    transform: rotate(0);
+  }
+  20%, 60% {
+    transform: rotate(-25deg);
+  }
+  40%, 80% {
+    transform: rotate(10deg);
+  }
+}
+
+article.login .error {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--accent-colour);
+  font-weight: bold;
+}
+
+article.admin form p {
+  flex-basis: 100%;
+}

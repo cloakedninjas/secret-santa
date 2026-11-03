@@ -2,6 +2,5 @@
 .idea/
 .c9/
 /data/
-/app/config/config.json
+/.env
 .DS_Store
-public/css/app.css

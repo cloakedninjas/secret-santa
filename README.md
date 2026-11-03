@@ -13,8 +13,8 @@ Build Status: [![CircleCI](https://circleci.com/gh/cloakedninjas/secret-santa/tr
 
 ## Usage
 
-Copy or rename `app/config/default.json` to `app/config/config.json` to suit your needs. You should change the
-admin password as well as the default secrets for Session and Cookie storage.
+Copy `.example.env` to `.env` (or run `npm start` once and it will be created for you) and edit it to suit your needs.
+`ADMIN_PASSWORD`, `COOKIE_SECRET` and `SESSION_SECRET` are required - the app refuses to start if they are blank.
 
 Run the server using:
 
@@ -22,43 +22,40 @@ Run the server using:
 
 ## Config
 
-**title**
+Settings are read from environment variables, loaded from `.env`.
+
+**TITLE**
 
 Set the sub heading on the page
 
-**admin-password**
+**ADMIN_PASSWORD**
 
 The password to access the admin page located at `/admin`
 
-**deadline**
+**DEADLINE**
 
 Your chosen deadline, appears on the top left of the screen
 
-**spend-limit**
+**SPEND_LIMIT**
 
 Your chosen purchase allowance, appears on the top left of the screen
 
-**email-server**
+**EMAIL_TYPE**, **EMAIL_FROM_ADDRESS**, **SENDGRID_API_KEY**
 
 Currently only Send Grid (https://sendgrid.com/) is supported, sign up for a trial account to send free emails.
-Then paste your API key into the config
+Then paste your API key into `.env`
 
 ```
-"email-server": {
-    "type": "sendgrid",
-    "from-address": "santa@example.com",
-    
-    "options": {
-      "api-key": "abc-123"
-    }
-}
+EMAIL_TYPE=sendgrid
+EMAIL_FROM_ADDRESS=santa@example.com
+SENDGRID_API_KEY=abc-123
 ```
 
-**cookie-secret**
+**COOKIE_SECRET**
 
 Used for Express's cookie parser middleware
 
-**session-secret**
+**SESSION_SECRET**
 
 Used for Express's session middleware
 

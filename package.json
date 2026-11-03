@@ -1,18 +1,16 @@
 {
   "name": "secret-santa",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "description": "A web-based secret santa application to collect participants, shuffle and email each user with their chosen secret santa",
   "main": "",
   "scripts": {
-    "start": "npm run css; node index.js",
-    "css": "node-sass app/scss/styles.scss public/css/app.css --include-path node_modules/foundation-sites/scss --output-style compressed",
-    "test": "mocha app/**/*.test.js",
-    "lint": "eslint index.js app/**/*.js",
-    "init-config": "node index.js --init-config"
+    "start": "node index.js",
+    "test": "jest",
+    "lint": "eslint index.js app/**/*.js"
   },
   "author": {
     "name": "Daniel Jackson",
-    "email": "daniel@cloakedninjas.co.uk"
+    "email": "me@danieljackson.dev"
   },
   "repository": {
     "type": "git",
@@ -20,21 +18,17 @@
   },
   "license": "ISC",
   "dependencies": {
-    "@sendgrid/mail": "^6.4.0",
-    "body-parser": "^1.19.0",
-    "chalk": "^2.4.2",
-    "cookie-parser": "^1.4.4",
-    "ejs": "^2.7.3",
+    "@sendgrid/mail": "^8.1.6",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.9",
+    "ejs": "^7.0.2",
     "ejs-locals": "^1.0.2",
-    "express": "^4.17.1",
-    "express-session": "^1.17.0",
-    "node-sass": "^7.0.0"
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
   },
   "devDependencies": {
-    "chai": "^4.2.0",
-    "eslint": "^5.16.0",
-    "eslint-config-google": "^0.10.0",
-    "mocha": "^5.2.0",
-    "sinon": "^7.5.0"
+    "eslint": "^8.57.1",
+    "eslint-config-google": "^0.14.0",
+    "jest": "^30.5.2"
   }
 }

@@ -1,34 +1,26 @@
-const sinon = require('sinon');
-const expect = require('chai').expect;
 const sgMail = require('@sendgrid/mail');
 const SendGridAdapter = require('../adapters/send-grid');
 
 describe('SendGridAdapter', () => {
-  let sandbox;
-
-  beforeEach(() => {
-    sandbox = sinon.createSandbox();
-  });
-
   afterEach(() => {
-    sandbox.restore();
+    jest.restoreAllMocks();
   });
 
   describe('constructor()', () => {
     it('should set the API key', () => {
-      const stub = sandbox.stub(sgMail, 'setApiKey');
+      const stub = jest.spyOn(sgMail, 'setApiKey').mockImplementation();
 
       new SendGridAdapter({
         'api-key': 'test-123'
       }, '');
 
-      expect(stub.calledWith('test-123')).to.equal(true);
+      expect(stub).toHaveBeenCalledWith('test-123');
     });
   });
 
   describe('send()', () => {
     it('should send messages', () => {
-      const stub = sandbox.stub(sgMail, 'sendMultiple');
+      const stub = jest.spyOn(sgMail, 'sendMultiple').mockImplementation();
 
       const adapter = new SendGridAdapter({
         'api-key': 'test-123'
@@ -40,12 +32,12 @@ describe('SendGridAdapter', () => {
         }
       ]);
 
-      expect(stub.calledWith([
+      expect(stub).toHaveBeenCalledWith([
         {
           to: 'test@example.com',
           from: 'sender@test.com'
         }
-      ])).to.equal(true);
+      ]);
     });
   });
 });

@@ -1,33 +1,99 @@
 const fs = require('fs');
-const sinon = require('sinon');
-const expect = require('chai').expect;
 const ejs = require('ejs');
 const app = require('./app');
 const SendGridAdapter = require('../adapters/send-grid');
 
 describe('App', () => {
-  let sandbox;
-
-  beforeEach(() => {
-    sandbox = sinon.createSandbox();
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
-  afterEach(() => {
-    sandbox.restore();
+  describe('config', () => {
+    const envKeys = ['TITLE', 'ADMIN_PASSWORD', 'DEADLINE', 'SPEND_LIMIT', 'EMAIL_TYPE',
+      'EMAIL_FROM_ADDRESS', 'SENDGRID_API_KEY', 'COOKIE_SECRET', 'SESSION_SECRET'];
+    let originalEnv;
+
+    const loadConfig = () => {
+      let config;
+      jest.isolateModules(() => {
+        config = require('./app').getConfig();
+      });
+      return config;
+    };
+
+    beforeEach(() => {
+      originalEnv = {};
+      envKeys.forEach((key) => {
+        originalEnv[key] = process.env[key];
+        delete process.env[key];
+      });
+    });
+
+    afterEach(() => {
+      envKeys.forEach((key) => {
+        if (originalEnv[key] === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = originalEnv[key];
+        }
+      });
+    });
+
+    it('should map environment variables onto the config', () => {
+      process.env.TITLE = 'Office Santa';
+      process.env.ADMIN_PASSWORD = 'admin';
+      process.env.DEADLINE = 'Dec 1st';
+      process.env.SPEND_LIMIT = '$20';
+      process.env.EMAIL_TYPE = 'sendgrid';
+      process.env.EMAIL_FROM_ADDRESS = 'santa@example.com';
+      process.env.SENDGRID_API_KEY = 'key-123';
+      process.env.COOKIE_SECRET = 'cookie';
+      process.env.SESSION_SECRET = 'session';
+
+      expect(loadConfig()).toEqual({
+        'title': 'Office Santa',
+        'admin-password': 'admin',
+        'deadline': 'Dec 1st',
+        'spend-limit': '$20',
+        'email-server': {
+          'type': 'sendgrid',
+          'from-address': 'santa@example.com',
+          'options': {'api-key': 'key-123'}
+        },
+        'cookie-secret': 'cookie',
+        'session-secret': 'session'
+      });
+    });
+
+    it('should default secrets and password to blank strings when unset', () => {
+      const config = loadConfig();
+
+      expect(config['admin-password']).toBe('');
+      expect(config['cookie-secret']).toBe('');
+      expect(config['session-secret']).toBe('');
+      expect(config['email-server'].options['api-key']).toBe('');
+    });
+
+    it('should default title and email type', () => {
+      const config = loadConfig();
+
+      expect(config.title).toBe('Node Secret Santa');
+      expect(config['email-server'].type).toBe('sendgrid');
+    });
   });
 
   describe('ensureLoggedIn()', () => {
     it('should redirect to admin if a user is present and /login is requested', () => {
-      let req = {
+      const req = {
         session: {
           user: true
         },
         url: '/login'
       };
 
-      let res = {
+      const res = {
         redirect: (route) => {
-          expect(route).to.equal('/admin');
+          expect(route).toBe('/admin');
         }
       };
 
@@ -35,19 +101,19 @@ describe('App', () => {
     });
 
     it('should issue a 401 when not logged in, then render login page', () => {
-      let req = {
+      const req = {
         session: {
           user: null
         },
         url: '/secret-page'
       };
 
-      let res = {
+      const res = {
         status: (code) => {
-          expect(code).to.equal(401);
+          expect(code).toBe(401);
         },
         render: (page) => {
-          expect(page).to.equal('login');
+          expect(page).toBe('login');
         }
       };
 
@@ -55,14 +121,14 @@ describe('App', () => {
     });
 
     it('should continue to next middleware if authenticated', (done) => {
-      let req = {
+      const req = {
         session: {
           user: true
         },
         url: '/secret-page'
       };
 
-      let next = () => {
+      const next = () => {
         done();
       };
 
@@ -72,41 +138,41 @@ describe('App', () => {
 
   describe('initSession()', () => {
     it('should set the session var', () => {
-      let req = {
+      const req = {
         session: {}
       };
 
       app.initSession(req);
 
-      expect(req.session.user).to.equal(true);
+      expect(req.session.user).toBe(true);
     });
   });
 
   describe('haveEmailsAlreadySent()', () => {
-    const dummyListLocation = './app/config/test-list.json';
+    const dummyListLocation = './data/test-list.json';
 
-    before(() => {
+    beforeAll(() => {
       app.listLocation = dummyListLocation;
     });
 
-    after(() => {
+    afterAll(() => {
       fs.unlinkSync(dummyListLocation);
     });
 
     it('should return true if list exists', () => {
-      expect(app.haveEmailsAlreadySent()).to.equal(false);
+      expect(app.haveEmailsAlreadySent()).toBe(false);
 
       fs.writeFileSync(dummyListLocation, '{}');
-      expect(app.haveEmailsAlreadySent()).to.equal(true);
+      expect(app.haveEmailsAlreadySent()).toBe(true);
     });
   });
 
   describe('createAndSendEmails()', () => {
     it('should allocate and send emails', () => {
-      let assign = sandbox.stub(app, 'assignRecipients');
-      let composeEmails = sandbox.stub(app, 'composeEmails');
-      let sendEmails = sandbox.stub(app, 'sendEmails');
-      let list = [
+      const assign = jest.spyOn(app, 'assignRecipients').mockImplementation();
+      const composeEmails = jest.spyOn(app, 'composeEmails').mockImplementation();
+      const sendEmails = jest.spyOn(app, 'sendEmails').mockImplementation();
+      const list = [
         {
           person: 'alice@test.com',
           recipient: 'bob@test.com'
@@ -115,30 +181,30 @@ describe('App', () => {
           recipient: 'alice@test.com'
         }
       ];
-      let messages = [
+      const messages = [
         {
           to: 'someone@test.com',
           subject: 'Hello'
         }
       ];
 
-      assign.returns(list);
-      composeEmails.returns(messages);
+      assign.mockReturnValue(list);
+      composeEmails.mockReturnValue(messages);
 
       app.createAndSendEmails();
 
-      expect(composeEmails.calledWith(list)).to.equal(true, 'call composeEmails with list');
-      expect(sendEmails.calledWith(messages)).to.equal(true, 'call sendEmails with messages');
+      expect(composeEmails).toHaveBeenCalledWith(list);
+      expect(sendEmails).toHaveBeenCalledWith(messages);
     });
   });
 
   describe('resendRecipientList()', () => {
-    const dummyListLocation = './app/config/test-list.json';
+    const dummyListLocation = './data/test-list.json';
 
-    before(() => {
+    beforeAll(() => {
       app.listLocation = dummyListLocation;
 
-      let list = [
+      const list = [
         {
           person: 'alice@test.com',
           recipient: 'bob@test.com'
@@ -151,14 +217,14 @@ describe('App', () => {
       fs.writeFileSync(dummyListLocation, JSON.stringify(list));
     });
 
-    after(() => {
+    afterAll(() => {
       fs.unlinkSync(dummyListLocation);
     });
 
     it('should send emails from existing list', () => {
-      let composeEmails = sandbox.stub(app, 'composeEmails');
-      let sendEmails = sandbox.stub(app, 'sendEmails');
-      let list = [
+      const composeEmails = jest.spyOn(app, 'composeEmails').mockImplementation();
+      const sendEmails = jest.spyOn(app, 'sendEmails').mockImplementation();
+      const list = [
         {
           person: 'alice@test.com',
           recipient: 'bob@test.com'
@@ -167,24 +233,24 @@ describe('App', () => {
           recipient: 'alice@test.com'
         }
       ];
-      let messages = [
+      const messages = [
         {
           to: 'someone@test.com',
           subject: 'Hello'
         }
       ];
 
-      composeEmails.returns(messages);
+      composeEmails.mockReturnValue(messages);
 
       app.resendRecipientList();
 
-      expect(composeEmails.calledWith(list)).to.equal(true, 'call composeEmails with list');
-      expect(sendEmails.calledWith(messages)).to.equal(true, 'call sendEmails with messages');
+      expect(composeEmails).toHaveBeenCalledWith(list);
+      expect(sendEmails).toHaveBeenCalledWith(messages);
     });
   });
 
   describe('assignRecipients()', () => {
-    const dummyListLocation = './app/config/test-list.json';
+    const dummyListLocation = './data/test-list.json';
 
     beforeEach(() => {
       app.listLocation = dummyListLocation;
@@ -195,30 +261,28 @@ describe('App', () => {
     });
 
     it('should shuffle provided users', () => {
-      sandbox.stub(app, 'getStorage').returns({
+      jest.spyOn(app, 'getStorage').mockReturnValue({
         subscribers: [
           {'name': 'Alice'},
           {'name': 'Bob'}
         ]
       });
-      let shuffle = sandbox.stub(app, 'shuffle').returns([]);
+      const shuffle = jest.spyOn(app, 'shuffle').mockReturnValue([]);
 
       app.assignRecipients();
 
-      sinon.assert.calledWithMatch(shuffle, [
+      expect(shuffle).toHaveBeenCalledWith(expect.arrayContaining([
         {'name': 'Alice'},
         {'name': 'Bob'}
-      ]);
-
-      expect(shuffle.called).to.equal(true, 'call shuffle');
+      ].map((o) => expect.objectContaining(o))));
     });
 
     it('should output correct format to correct location', () => {
-      sandbox.stub(app, 'getStorage').returns({
+      jest.spyOn(app, 'getStorage').mockReturnValue({
         subscribers: []
       });
 
-      sandbox.stub(app, 'shuffle').returns([
+      jest.spyOn(app, 'shuffle').mockReturnValue([
         {
           name: 'Alice',
           email: 'alice@test.com'
@@ -234,7 +298,7 @@ describe('App', () => {
       const result = app.assignRecipients();
       const list = JSON.parse(fs.readFileSync(dummyListLocation).toString());
 
-      expect(list).to.have.deep.members([
+      expect(list).toEqual(expect.arrayContaining([
         {
           person: 'alice@test.com',
           recipient: 'bob@test.com',
@@ -248,9 +312,10 @@ describe('App', () => {
           recipient: 'alice@test.com',
           sent: false
         }
-      ]);
+      ]));
+      expect(list.length).toBe(3);
 
-      expect(result).to.deep.equal(list, 'Rerturn value matches saved file');
+      expect(result).toEqual(list);
     });
   });
 
@@ -268,7 +333,7 @@ describe('App', () => {
 
       const result = app.getItemByEmail(list, 'jane@test.com');
 
-      expect(result).to.deep.equal({
+      expect(result).toEqual({
         name: 'Jane',
         email: 'jane@test.com'
       });
@@ -287,13 +352,13 @@ describe('App', () => {
 
       const result = app.getItemByEmail(list, 'daniel@test.com');
 
-      expect(result).to.equal(null);
+      expect(result).toBe(null);
     });
   });
 
   describe('composeEmails()', () => {
     it('should compose an email to each subscriber', () => {
-      sandbox.stub(app, 'getStorage').returns({
+      jest.spyOn(app, 'getStorage').mockReturnValue({
         subscribers: [
           {
             name: 'Alice S.',
@@ -312,7 +377,7 @@ describe('App', () => {
         ]
       });
 
-      const ejsRender = sandbox.spy(ejs, 'render');
+      const ejsRender = jest.spyOn(ejs, 'render');
       const emailTemplate = fs.readFileSync('app/views/email.ejs').toString();
       const result = app.composeEmails([
         {
@@ -327,28 +392,28 @@ describe('App', () => {
         }
       ]);
 
-      expect(ejsRender.calledWith(emailTemplate, sinon.match.any)).to.equal(true, 'call render with correct template');
-      expect(ejsRender.callCount).to.equal(3, 'call render 3 times');
-      expect(result.length).to.equal(3, 'return 3 messages');
+      expect(ejsRender).toHaveBeenCalledWith(emailTemplate, expect.anything());
+      expect(ejsRender).toHaveBeenCalledTimes(3);
+      expect(result.length).toBe(3);
 
-      expect(result[0].to).to.equal('alice@test.com');
-      expect(result[0].subject).to.equal('Your Secret Santa drawing');
-      expect(result[0].html).to.match(/Alice S., here is your Secret Santa drawing/);
-      expect(result[0].html).to.match(/You have been given Bobby/);
-      expect(result[0].html).to.match(/Their favourite colour is: green/);
+      expect(result[0].to).toBe('alice@test.com');
+      expect(result[0].subject).toBe('Your Secret Santa drawing');
+      expect(result[0].html).toMatch(/Alice S., here is your Secret Santa drawing/);
+      expect(result[0].html).toMatch(/You have been given Bobby/);
+      expect(result[0].html).toMatch(/Their favourite colour is: green/);
 
-      expect(result[1].to).to.equal('bob@test.com');
-      expect(result[1].subject).to.equal('Your Secret Santa drawing');
-      expect(result[1].html).to.match(/Bobby, here is your Secret Santa drawing/);
-      expect(result[1].html).to.match(/You have been given Charles/);
+      expect(result[1].to).toBe('bob@test.com');
+      expect(result[1].subject).toBe('Your Secret Santa drawing');
+      expect(result[1].html).toMatch(/Bobby, here is your Secret Santa drawing/);
+      expect(result[1].html).toMatch(/You have been given Charles/);
 
-      expect(result[2].to).to.equal('charlie@test.com');
-      expect(result[2].subject).to.equal('Your Secret Santa drawing');
-      expect(result[2].html).to.match(/Charles, here is your Secret Santa drawing/);
-      expect(result[2].html).to.match(/You have been given Alice S./);
-      expect(result[2].html).to.match(/Their favourite colour is: red/);
-      expect(result[2].html).to.match(/Their favourite animal is: dog/);
-      expect(result[2].html).to.match(/They suggested: Toys as a potential gift./);
+      expect(result[2].to).toBe('charlie@test.com');
+      expect(result[2].subject).toBe('Your Secret Santa drawing');
+      expect(result[2].html).toMatch(/Charles, here is your Secret Santa drawing/);
+      expect(result[2].html).toMatch(/You have been given Alice S./);
+      expect(result[2].html).toMatch(/Their favourite colour is: red/);
+      expect(result[2].html).toMatch(/Their favourite animal is: dog/);
+      expect(result[2].html).toMatch(/They suggested: Toys as a potential gift./);
     });
   });
 
@@ -356,12 +421,12 @@ describe('App', () => {
     const originalStorageLocation = app.storageLocation;
     const dummyStorageLocation = './data/test-storage.json';
 
-    before(() => {
+    beforeAll(() => {
       app.storageLocation = dummyStorageLocation;
       fs.writeFileSync(dummyStorageLocation, '{"subscribers":[]}');
     });
 
-    after(() => {
+    afterAll(() => {
       app.storageLocation = originalStorageLocation;
       fs.unlinkSync(dummyStorageLocation);
     });
@@ -374,24 +439,24 @@ describe('App', () => {
       });
 
       const storage = app.getStorage();
-      expect(storage.subscribers.length).to.equal(1);
-      expect(storage.subscribers[0].name).to.equal('Leeroy Jenkins');
-      expect(storage.subscribers[0].email).to.equal('leeroy@example.net');
-      expect(storage.subscribers[0].colour).to.equal('red');
+      expect(storage.subscribers.length).toBe(1);
+      expect(storage.subscribers[0].name).toBe('Leeroy Jenkins');
+      expect(storage.subscribers[0].email).toBe('leeroy@example.net');
+      expect(storage.subscribers[0].colour).toBe('red');
     });
   });
 
   describe('sendEmails()', () => {
     it('should pass through messages to the adapter', () => {
-      const stub = sandbox.stub(SendGridAdapter.prototype, 'send');
+      const stub = jest.spyOn(SendGridAdapter.prototype, 'send').mockImplementation();
 
       app.sendEmails([{
         to: 'test@example.com'
       }]);
 
-      expect(stub.calledWith([{
+      expect(stub).toHaveBeenCalledWith([{
         to: 'test@example.com'
-      }])).to.equal(true);
+      }]);
     });
   });
 });
