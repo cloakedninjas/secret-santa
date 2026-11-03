@@ -6,6 +6,7 @@ jest.mock('express', () => {
   const instance = {
     engine: jest.fn(),
     set: jest.fn(),
+    disable: jest.fn(),
     use: jest.fn(),
     listen: jest.fn(() => ({address: () => ({port: 3000})}))
   };

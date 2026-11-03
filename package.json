@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node index.js",
     "test": "jest",
-    "lint": "eslint index.js app/**/*.js"
+    "lint": "eslint index.js \"app/**/*.js\""
   },
   "author": {
     "name": "Daniel Jackson",

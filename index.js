@@ -7,16 +7,18 @@ const envFile = '.env';
 const storageDir = 'data';
 const storageFile = `${storageDir}/storage.json`;
 
-if (!fs.existsSync(envFile)) {
-  // create .env from the example
-  fs.copyFileSync(exampleEnvFile, envFile);
-  generateSecrets(envFile);
-
-  // create storage
+// create storage if missing, independent of the .env file
+if (!fs.existsSync(storageFile)) {
   fs.mkdirSync(storageDir, {recursive: true});
   fs.writeFileSync(storageFile, JSON.stringify({
     subscribers: []
   }));
+}
+
+if (!fs.existsSync(envFile)) {
+  // create .env from the example
+  fs.copyFileSync(exampleEnvFile, envFile);
+  generateSecrets(envFile);
 
   console.warn('No .env file detected, one has been created from .example.env');
   console.log('COOKIE_SECRET and SESSION_SECRET have been generated for you');

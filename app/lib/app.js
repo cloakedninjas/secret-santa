@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const path = require('node:path');
 const ejs = require('ejs');
 const SendGridAdapter = require('../adapters/send-grid');
 
@@ -19,8 +20,9 @@ class App {
       'cookie-secret': process.env.COOKIE_SECRET || '',
       'session-secret': process.env.SESSION_SECRET || ''
     };
-    this.storageLocation = __dirname + '/../../data/storage.json';
-    this.listLocation = __dirname + '/../../data/list.json';
+    this.storageLocation = path.join(__dirname, '../../data/storage.json');
+    this.listLocation = path.join(__dirname, '../../data/list.json');
+    this.emailTemplateLocation = path.join(__dirname, '../views/email.ejs');
   }
 
   getConfig () {
@@ -28,37 +30,127 @@ class App {
   }
 
   getStorage () {
+    if (!fs.existsSync(this.storageLocation)) {
+      return {subscribers: []};
+    }
+
     const db = fs.readFileSync(this.storageLocation);
     return JSON.parse(db.toString());
   }
 
-  addSubscriber (data) {
-    const storage = this.getStorage();
-    storage.subscribers.push(data);
+  /**
+   * Writes a file atomically so a crash can't leave truncated JSON behind.
+   *
+   * @param {string} location
+   * @param {*} data
+   */
+  writeJson (location, data) {
+    fs.mkdirSync(path.dirname(location), {recursive: true});
 
-    fs.writeFileSync(this.storageLocation, JSON.stringify(storage));
+    const tmp = `${location}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data));
+    fs.renameSync(tmp, location);
+  }
+
+  /**
+   * Validates and trims signup input.
+   *
+   * @param {Object} input raw form fields
+   * @return {{errors: string[], data: Object}}
+   */
+  validateSubscriber (input) {
+    const limits = {name: 100, email: 254, colour: 100, animal: 100, idea: 500};
+    const data = {};
+    const errors = [];
+
+    Object.keys(limits).forEach((field) => {
+      const value = input && input[field];
+      data[field] = typeof value === 'string' ? value.trim() : '';
+
+      if (data[field].length > limits[field]) {
+        errors.push(`${field} is too long`);
+      }
+    });
+
+    if (!data.name) {
+      errors.push('Please enter your name');
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      errors.push('Please enter a valid email address');
+    }
+
+    return {errors, data};
+  }
+
+  /**
+   * Adds a subscriber. Throws an Error with a user-facing message if the
+   * signup is invalid, a duplicate, or the draw has already happened.
+   *
+   * @param {Object} input raw form fields
+   */
+  addSubscriber (input) {
+    const {errors, data} = this.validateSubscriber(input);
+
+    if (errors.length) {
+      throw new Error(errors[0]);
+    }
+
+    if (this.haveEmailsAlreadySent()) {
+      throw new Error('Sign-ups are closed, the draw has already been made');
+    }
+
+    const storage = this.getStorage();
+    const email = data.email.toLowerCase();
+
+    if (storage.subscribers.some((s) => s.email.toLowerCase() === email)) {
+      throw new Error('That email address is already signed up');
+    }
+
+    storage.subscribers.push(data);
+    this.writeJson(this.storageLocation, storage);
   }
 
   haveEmailsAlreadySent () {
     return fs.existsSync(this.listLocation);
   }
 
-  createAndSendEmails () {
+  /**
+   * Draws names and emails everyone. Refuses to replace an existing draw
+   * unless `regenerate` is set.
+   */
+  async createAndSendEmails ({regenerate = false} = {}) {
+    if (!regenerate && this.haveEmailsAlreadySent()) {
+      throw new Error('The draw has already been made, use re-send or regenerate instead');
+    }
+
     const list = this.assignRecipients();
     const messages = this.composeEmails(list);
 
-    return this.sendEmails(messages);
+    await this.sendEmails(messages);
+
+    return list;
   }
 
-  resendRecipientList () {
+  async resendRecipientList () {
+    if (!this.haveEmailsAlreadySent()) {
+      throw new Error('No draw has been made yet');
+    }
+
     const list = JSON.parse(fs.readFileSync(this.listLocation).toString());
     const messages = this.composeEmails(list);
 
-    return this.sendEmails(messages);
+    await this.sendEmails(messages);
+
+    return list;
   }
 
   assignRecipients () {
     const storage = this.getStorage();
+    if (storage.subscribers.length < 2) {
+      throw new Error('At least two people must sign up before a draw can be made');
+    }
+
     const subscribers = this.shuffle(storage.subscribers);
     const list = [];
 
@@ -79,14 +171,14 @@ class App {
       });
     }
 
-    fs.writeFileSync(this.listLocation, JSON.stringify(list));
+    this.writeJson(this.listLocation, list);
 
     return list;
   }
 
   composeEmails (emailList) {
     const subject = 'Your Secret Santa drawing';
-    const messageBody = fs.readFileSync('app/views/email.ejs').toString();
+    const messageBody = fs.readFileSync(this.emailTemplateLocation).toString();
     const subscribers = this.getStorage().subscribers;
     const messages = [];
 
@@ -96,7 +188,7 @@ class App {
       const sender = this.getItemByEmail(subscribers, senderEmail);
       const recipient = this.getItemByEmail(subscribers, recipientEmail);
 
-      if (recipient) {
+      if (sender && recipient) {
         messages.push({
           to: senderEmail,
           subject: subject,
@@ -116,25 +208,25 @@ class App {
     return messages;
   }
 
-  sendEmails (messages) {
+  async sendEmails (messages) {
     const emailConfig = this.config['email-server'];
-    let adapter;
 
-    if (emailConfig.type === 'sendgrid') {
-      adapter = new SendGridAdapter(emailConfig.options, emailConfig['from-address']);
+    if (emailConfig.type !== 'sendgrid') {
+      throw new Error(`Unsupported EMAIL_TYPE "${emailConfig.type}", only "sendgrid" is supported`);
     }
 
-    adapter.send(messages);
+    const adapter = new SendGridAdapter(emailConfig.options, emailConfig['from-address']);
+
+    return adapter.send(messages);
   }
 
   /*
    * Express middleware to check for session
    */
   ensureLoggedIn (req, res, next) {
-    if (req.session.user && req.url === '/login') {
+    if (req.session.user && req.path === '/login') {
       res.redirect('/admin');
-    } else if (!req.session.user && req.url !== '/login') {
-      req.session.error = 'Access denied!';
+    } else if (!req.session.user && req.path !== '/login') {
       res.status(401);
       res.render('login');
     } else {
@@ -142,8 +234,23 @@ class App {
     }
   }
 
-  initSession (req) {
-    req.session.user = true;
+  /**
+   * Marks the session as logged in. The session id is regenerated to prevent
+   * session fixation, which also issues a fresh CSRF token.
+   *
+   * @param {Object} req
+   * @param {Function} callback called with an error, if any
+   */
+  initSession (req, callback) {
+    req.session.regenerate((err) => {
+      if (err) {
+        callback(err);
+        return;
+      }
+
+      req.session.user = true;
+      callback();
+    });
   }
 
   getItemByEmail (list, email) {

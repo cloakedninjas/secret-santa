@@ -1,6 +1,10 @@
 <% layout('layout'); %>
 <h2>Admin</h2>
 
-<p>Emails have been sent! Hope you get something good!</p>
+<% if (error) { %>
+<p class="error">Emails could not be sent: <%= error %></p>
+<% } else { %>
+<p>Emails have been sent to <%= recipients.length %> people! Hope you get something good!</p>
+<% } %>
 
 <a href="/admin" class="button">Back</a>

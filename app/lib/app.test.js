@@ -88,7 +88,7 @@ describe('App', () => {
         session: {
           user: true
         },
-        url: '/login'
+        path: '/login'
       };
 
       const res = {
@@ -105,7 +105,7 @@ describe('App', () => {
         session: {
           user: null
         },
-        url: '/secret-page'
+        path: '/secret-page'
       };
 
       const res = {
@@ -125,7 +125,7 @@ describe('App', () => {
         session: {
           user: true
         },
-        url: '/secret-page'
+        path: '/secret-page'
       };
 
       const next = () => {
@@ -139,12 +139,14 @@ describe('App', () => {
   describe('initSession()', () => {
     it('should set the session var', () => {
       const req = {
-        session: {}
+        session: {regenerate: (cb) => cb()}
       };
+      const callback = jest.fn();
 
-      app.initSession(req);
+      app.initSession(req, callback);
 
       expect(req.session.user).toBe(true);
+      expect(callback).toHaveBeenCalledWith();
     });
   });
 
@@ -168,7 +170,7 @@ describe('App', () => {
   });
 
   describe('createAndSendEmails()', () => {
-    it('should allocate and send emails', () => {
+    it('should allocate and send emails', async () => {
       const assign = jest.spyOn(app, 'assignRecipients').mockImplementation();
       const composeEmails = jest.spyOn(app, 'composeEmails').mockImplementation();
       const sendEmails = jest.spyOn(app, 'sendEmails').mockImplementation();
@@ -191,7 +193,7 @@ describe('App', () => {
       assign.mockReturnValue(list);
       composeEmails.mockReturnValue(messages);
 
-      app.createAndSendEmails();
+      await app.createAndSendEmails();
 
       expect(composeEmails).toHaveBeenCalledWith(list);
       expect(sendEmails).toHaveBeenCalledWith(messages);
@@ -221,7 +223,7 @@ describe('App', () => {
       fs.unlinkSync(dummyListLocation);
     });
 
-    it('should send emails from existing list', () => {
+    it('should send emails from existing list', async () => {
       const composeEmails = jest.spyOn(app, 'composeEmails').mockImplementation();
       const sendEmails = jest.spyOn(app, 'sendEmails').mockImplementation();
       const list = [
@@ -242,7 +244,7 @@ describe('App', () => {
 
       composeEmails.mockReturnValue(messages);
 
-      app.resendRecipientList();
+      await app.resendRecipientList();
 
       expect(composeEmails).toHaveBeenCalledWith(list);
       expect(sendEmails).toHaveBeenCalledWith(messages);
@@ -279,7 +281,7 @@ describe('App', () => {
 
     it('should output correct format to correct location', () => {
       jest.spyOn(app, 'getStorage').mockReturnValue({
-        subscribers: []
+        subscribers: [{}, {}, {}]
       });
 
       jest.spyOn(app, 'shuffle').mockReturnValue([
@@ -447,16 +449,100 @@ describe('App', () => {
   });
 
   describe('sendEmails()', () => {
-    it('should pass through messages to the adapter', () => {
+    it('should pass through messages to the adapter', async () => {
       const stub = jest.spyOn(SendGridAdapter.prototype, 'send').mockImplementation();
 
-      app.sendEmails([{
+      await app.sendEmails([{
         to: 'test@example.com'
       }]);
 
       expect(stub).toHaveBeenCalledWith([{
         to: 'test@example.com'
       }]);
+    });
+  });
+
+  describe('guards', () => {
+    it('should refuse to create a draw when one already exists', async () => {
+      jest.spyOn(app, 'haveEmailsAlreadySent').mockReturnValue(true);
+      const assign = jest.spyOn(app, 'assignRecipients').mockImplementation();
+
+      await expect(app.createAndSendEmails()).rejects.toThrow('already been made');
+      expect(assign).not.toHaveBeenCalled();
+    });
+
+    it('should allow replacing the draw when regenerating', async () => {
+      jest.spyOn(app, 'haveEmailsAlreadySent').mockReturnValue(true);
+      jest.spyOn(app, 'assignRecipients').mockReturnValue([]);
+      jest.spyOn(app, 'composeEmails').mockReturnValue([]);
+      jest.spyOn(app, 'sendEmails').mockResolvedValue();
+
+      await expect(app.createAndSendEmails({regenerate: true})).resolves.toEqual([]);
+    });
+
+    it('should refuse to resend when no draw exists', async () => {
+      jest.spyOn(app, 'haveEmailsAlreadySent').mockReturnValue(false);
+
+      await expect(app.resendRecipientList()).rejects.toThrow('No draw');
+    });
+
+    it('should refuse to draw with fewer than two people', () => {
+      jest.spyOn(app, 'getStorage').mockReturnValue({subscribers: [{email: 'a@b.co'}]});
+
+      expect(() => app.assignRecipients()).toThrow('At least two');
+    });
+
+    it('should reject an unsupported email type', async () => {
+      app.config['email-server'].type = 'carrier-pigeon';
+
+      await expect(app.sendEmails([])).rejects.toThrow('Unsupported EMAIL_TYPE');
+
+      app.config['email-server'].type = 'sendgrid';
+    });
+
+    it('should skip messages whose sender is unknown', () => {
+      jest.spyOn(app, 'getStorage').mockReturnValue({subscribers: [{name: 'Bob', email: 'bob@test.com'}]});
+
+      const messages = app.composeEmails([{person: 'ghost@test.com', recipient: 'bob@test.com'}]);
+
+      expect(messages).toEqual([]);
+    });
+  });
+
+  describe('addSubscriber() validation', () => {
+    beforeEach(() => {
+      jest.spyOn(app, 'haveEmailsAlreadySent').mockReturnValue(false);
+      jest.spyOn(app, 'getStorage').mockReturnValue({subscribers: [{name: 'A', email: 'Alice@Test.com'}]});
+      jest.spyOn(app, 'writeJson').mockImplementation();
+    });
+
+    it('should reject a missing name', () => {
+      expect(() => app.addSubscriber({name: ' ', email: 'x@test.com'})).toThrow('name');
+    });
+
+    it('should reject an invalid email', () => {
+      expect(() => app.addSubscriber({name: 'X', email: 'nope'})).toThrow('valid email');
+    });
+
+    it('should reject over-long input', () => {
+      expect(() => app.addSubscriber({name: 'X', email: 'x@test.com', idea: 'a'.repeat(501)})).toThrow('too long');
+    });
+
+    it('should reject duplicate emails case-insensitively', () => {
+      expect(() => app.addSubscriber({name: 'X', email: 'alice@test.com'})).toThrow('already signed up');
+    });
+
+    it('should reject signups once the draw is made', () => {
+      app.haveEmailsAlreadySent.mockReturnValue(true);
+
+      expect(() => app.addSubscriber({name: 'X', email: 'x@test.com'})).toThrow('closed');
+    });
+
+    it('should ignore unknown fields and non-string values', () => {
+      app.addSubscriber({name: 'X', email: 'x@test.com', admin: true, colour: ['a']});
+
+      const saved = app.writeJson.mock.calls[0][1].subscribers[1];
+      expect(saved).toEqual({name: 'X', email: 'x@test.com', colour: '', animal: '', idea: ''});
     });
   });
 });

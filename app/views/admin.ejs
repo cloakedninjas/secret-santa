@@ -9,19 +9,25 @@
 </ul>
 
 <h2>Send out emails</h2>
+<% if (!alreadySent) { %>
 <form method="post" action="/admin/create-send">
-    <% if (alreadySent) { %>
-    <p>It looks like you already tried to send out emails</p>
-    <% } %>
-    <p>Click the following button to re-send emails!</p>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <p>Click the following button to draw names and email everyone!</p>
 
     <input type="submit" class="button" value="Send" />
 </form>
-
-<% if (alreadySent) { %>
+<% } else { %>
 <form method="post" action="/admin/re-send">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+    <p>The draw has already been made. This will email everyone the same assignments again.</p>
+
+    <input type="submit" class="button" value="Re-send" />
+</form>
+
+<form method="post" action="/admin/regenerate" onsubmit="return confirm('This replaces the existing draw. Continue?');">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
     <p>This will re-shuffle the list of people and send new emails out</p>
 
-    <input type="submit" class="button" value="Regenerate & Send" />
+    <input type="submit" class="button" value="Regenerate &amp; Send" />
 </form>
 <% } %>

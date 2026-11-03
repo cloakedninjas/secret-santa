@@ -1,8 +1,10 @@
+const path = require('node:path');
 const express = require('express');
 const engine = require('ejs-locals');
 const cookieParser = require('cookie-parser');
 const session = require('express-session');
 const secretSanta = require('../lib/app');
+const {securityHeaders} = require('../lib/security');
 const config = secretSanta.getConfig();
 
 const requiredSettings = {
@@ -22,21 +24,33 @@ if (missingSettings.length) {
 
 const app = express();
 
+app.disable('x-powered-by');
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
+}
+
 const indexController = require('../controllers/index');
 const adminController = require('../controllers/admin');
 
 app.engine('ejs', engine);
 app.set('view engine', 'ejs');
-app.set('views', './app/views');
+app.set('views', path.join(__dirname, '../views'));
 
-app.use(express.static('./public'));
-app.use(express.urlencoded({extended: false}));
+app.use(securityHeaders);
+app.use(express.static(path.join(__dirname, '../../public')));
+app.use(express.urlencoded({extended: false, limit: '10kb'}));
 app.use(cookieParser(config['cookie-secret']));
 
 app.use(session({
   secret: config['session-secret'],
-  resave: true,
-  saveUninitialized: false
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: 'auto',
+    maxAge: 2 * 60 * 60 * 1000
+  }
 }));
 
 app.use('/', indexController);

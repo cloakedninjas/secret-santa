@@ -1,21 +1,24 @@
 <% layout('layout'); %>
 <% block('page', 'signup-form'); -%>
 <h2>Welcome to <%= title %></h2>
+<% if (error) { %>
+<p class="error"><%= error %></p>
+<% } %>
 <form action="/save" method="post" class="grid-container">
     <label for="name">Name</label>
-    <input id="name" type="text" name="name" required/>
+    <input id="name" type="text" name="name" value="<%= values.name || '' %>" maxlength="100" required/>
 
     <label>Email</label>
-    <input type="email" name="email" required/>
+    <input type="email" name="email" value="<%= values.email || '' %>" maxlength="254" required/>
 
     <label>Favourite colour</label>
-    <input type="text" name="colour"/>
+    <input type="text" name="colour" value="<%= values.colour || '' %>" maxlength="100"/>
 
     <label>Favourite animal</label>
-    <input type="text" name="animal"/>
+    <input type="text" name="animal" value="<%= values.animal || '' %>" maxlength="100"/>
 
     <label>Gift suggestion</label>
-    <input type="text" name="idea"/>
+    <input type="text" name="idea" value="<%= values.idea || '' %>" maxlength="500"/>
 
     <input type="submit" class="button" value="Sign up!"/>
 </form>
